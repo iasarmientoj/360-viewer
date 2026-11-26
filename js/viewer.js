@@ -14,7 +14,8 @@ const LAT_LIMIT = 85;          // evita voltear el polo
 const AUTOROTATE_SPEED = 0.06; // grados por fotograma
 const DAMPING = 0.88;          // inercia al soltar el arrastre
 
-const panoramas = Array.isArray(window.PANORAMAS) ? window.PANORAMAS.slice() : [];
+const projects = Array.isArray(window.PROJECTS) ? window.PROJECTS : [];
+let panoramas = [];            // escenas del proyecto abierto
 
 /* ------------------------------------------------------------------ *
  * Elementos del DOM
@@ -65,6 +66,7 @@ const state = {
  * ------------------------------------------------------------------ */
 let currentTexture = null;
 let currentObjectURL = null;
+let currentFetch = null;        // permite cancelar la descarga en curso
 let loadToken = 0;
 
 function setProgress(p) {
@@ -85,8 +87,8 @@ function showError(message) {
 }
 
 /** Descarga la imagen mostrando progreso real. Devuelve un ImageBitmap. */
-async function fetchBitmap(url, onProgress) {
-  const res = await fetch(url);
+async function fetchBitmap(url, onProgress, signal) {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error('HTTP ' + res.status);
 
   const total = Number(res.headers.get('content-length')) || 0;
@@ -138,8 +140,23 @@ function loadViaImage(url) {
   });
 }
 
+function clearTexture() {
+  if (!currentTexture) return;
+  if (currentTexture.image && currentTexture.image.close) currentTexture.image.close();
+  currentTexture.dispose();
+  currentTexture = null;
+  material.map = null;
+  material.color.setHex(0x111418);
+  material.needsUpdate = true;
+}
+
 async function loadPanorama(url, opts = {}) {
   const token = ++loadToken;
+  if (currentFetch) currentFetch.abort();
+  currentFetch = new AbortController();
+  const signal = currentFetch.signal;
+  const onProgress = (p) => { if (token === loadToken) setProgress(p); };
+  clearTexture();              // no mostrar la escena anterior durante la carga
   errorEl.classList.add('hidden');
   showLoader(true);
 
@@ -148,8 +165,9 @@ async function loadPanorama(url, opts = {}) {
 
   try {
     if (typeof createImageBitmap !== 'function') throw new Error('sin createImageBitmap');
-    source = fitToGPU(await fetchBitmap(url, setProgress));
+    source = fitToGPU(await fetchBitmap(url, onProgress, signal));
   } catch (err) {
+    if (token !== loadToken) return;      // cancelada: no reintentar
     try {
       setProgress(0.5);
       source = await loadViaImage(url);   // reintento simple
@@ -171,7 +189,6 @@ async function loadPanorama(url, opts = {}) {
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   texture.needsUpdate = true;
 
-  if (currentTexture) currentTexture.dispose();
   currentTexture = texture;
 
   material.map = texture;
@@ -209,24 +226,149 @@ function showScene(i) {
   if (!panoramas.length) return;
   state.index = (i + panoramas.length) % panoramas.length;
   const p = panoramas[state.index];
-  titleEl.textContent = p.title || 'Visor 360°';
+  titleEl.textContent = [currentProject.name, p.title].filter(Boolean).join(' · ');
   scenesEl.value = String(state.index);
-  if (currentObjectURL) {
-    URL.revokeObjectURL(currentObjectURL);
-    currentObjectURL = null;
-  }
   loadPanorama(p.url, p);
 }
 
+/* ------------------------------------------------------------------ *
+ * Navegación: #/ (proyectos), #/<id> (proyecto) y #/local
+ * ------------------------------------------------------------------ */
+const LOCAL_ROUTE = '#/local';
+let currentProject = null;
+let localFile = null;
+let cameFromHome = false;      // hay una entrada de inicio a la que retroceder
+
+function releaseObjectURL() {
+  if (!currentObjectURL) return;
+  URL.revokeObjectURL(currentObjectURL);
+  currentObjectURL = null;
+}
+
+function showViewer() {
+  document.body.classList.remove('at-home');
+  resize();
+  if (!frameId) animate();
+}
+
+function showHome() {
+  document.body.classList.add('at-home');
+  loadToken++;                              // descarta cargas pendientes
+  if (currentFetch) currentFetch.abort();
+  clearTexture();
+  releaseObjectURL();
+  cancelAnimationFrame(frameId);
+  frameId = 0;
+  pointers.clear();
+  canvas.classList.remove('grabbing');
+  state.autorotate = false;
+  $('btn-auto').classList.remove('active');
+  errorEl.classList.add('hidden');
+  showLoader(false);
+  currentProject = null;
+  panoramas = [];
+  document.title = 'Visor 360°';
+}
+
 /** Muestra una imagen elegida por el usuario (no se sube a ningún servidor). */
-function showLocalFile(file) {
-  if (!file || !file.type.startsWith('image/')) return;
-  if (currentObjectURL) URL.revokeObjectURL(currentObjectURL);
-  currentObjectURL = URL.createObjectURL(file);
+function showLocalImage() {
+  currentProject = null;
+  panoramas = [];
   state.index = -1;
-  titleEl.textContent = file.name;
-  scenesEl.value = '';
+  buildSceneList();
+  releaseObjectURL();
+  currentObjectURL = URL.createObjectURL(localFile);
+  titleEl.textContent = localFile.name;
+  document.title = localFile.name + ' · Visor 360°';
+  showViewer();
   loadPanorama(currentObjectURL, {});
+}
+
+function route() {
+  const hash = location.hash;
+  if (hash === LOCAL_ROUTE && localFile) {
+    showLocalImage();
+    return;
+  }
+  const project = projects.find((p) => hash === '#/' + encodeURIComponent(p.id));
+  if (!project || !project.scenes || !project.scenes.length) {
+    // Ruta desconocida (o #/local tras recargar): se vuelve al inicio.
+    if (hash && hash !== '#/') history.replaceState(null, '', location.pathname + location.search);
+    showHome();
+    return;
+  }
+  releaseObjectURL();
+  currentProject = project;
+  panoramas = project.scenes;
+  buildSceneList();
+  document.title = project.name + ' · Visor 360°';
+  showViewer();
+  showScene(0);
+}
+
+function goHome() {
+  if (cameFromHome) {
+    history.back();                         // no acumula entradas en el historial
+  } else {
+    history.replaceState(null, '', location.pathname + location.search);
+    route();
+  }
+}
+
+function openLocalFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  localFile = file;
+  if (location.hash === LOCAL_ROUTE) {
+    showLocalImage();
+    return;
+  }
+  if (document.body.classList.contains('at-home')) cameFromHome = true;
+  location.hash = LOCAL_ROUTE;
+}
+
+window.addEventListener('hashchange', route);
+
+/* ------------------------------------------------------------------ *
+ * Pantalla de inicio
+ * ------------------------------------------------------------------ */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function addCard(node, cover, name, meta) {
+  const body = el('span', 'card-body');
+  body.append(el('span', 'card-name', name), el('span', 'card-meta', meta));
+  node.append(cover, body);
+  const item = document.createElement('li');
+  item.appendChild(node);
+  $('projects').appendChild(item);
+}
+
+function buildHome() {
+  projects.forEach((p) => {
+    const link = el('a', 'card');
+    link.href = '#/' + encodeURIComponent(p.id);
+    link.addEventListener('click', () => { cameFromHome = true; });
+    let cover;
+    if (p.cover) {
+      cover = el('img', 'card-cover');
+      cover.src = p.cover;
+      cover.alt = '';
+    } else {
+      cover = el('span', 'card-cover', '🌐');
+    }
+    const n = (p.scenes || []).length;
+    addCard(link, cover, p.name, n + (n === 1 ? ' panorámica' : ' panorámicas'));
+  });
+
+  const open = el('button', 'card local');
+  open.type = 'button';
+  open.addEventListener('click', () => fileEl.click());
+  addCard(open, el('span', 'card-cover', '📂'),
+          'Abrir imagen local', 'Una panorámica 360° de tu equipo');
 }
 
 /* ------------------------------------------------------------------ *
@@ -313,6 +455,8 @@ canvas.addEventListener('wheel', (e) => {
 canvas.addEventListener('dblclick', () => zoom(-15));
 
 window.addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('at-home')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;   // respeta atajos del navegador
   if (e.target && e.target.matches && e.target.matches('input,select,textarea')) return;
   const step = 4 * (state.fov / FOV_DEF);
   switch (e.key) {
@@ -325,6 +469,7 @@ window.addEventListener('keydown', (e) => {
     case '0': resetView(); break;
     case 'r': case 'R': toggleAutorotate(); break;
     case 'f': case 'F': toggleFullscreen(); break;
+    case 'Escape': goHome(); break;
     default: return;
   }
   e.preventDefault();
@@ -354,10 +499,10 @@ $('btn-out').addEventListener('click', () => zoom(8));
 $('btn-reset').addEventListener('click', resetView);
 $('btn-auto').addEventListener('click', toggleAutorotate);
 $('btn-full').addEventListener('click', toggleFullscreen);
-$('btn-open').addEventListener('click', () => fileEl.click());
+$('btn-home').addEventListener('click', goHome);
 
 fileEl.addEventListener('change', () => {
-  showLocalFile(fileEl.files[0]);
+  openLocalFile(fileEl.files[0]);
   fileEl.value = '';
 });
 
@@ -381,7 +526,7 @@ window.addEventListener('dragleave', (e) => {
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   document.body.classList.remove('dropping');
-  if (e.dataTransfer && e.dataTransfer.files) showLocalFile(e.dataTransfer.files[0]);
+  if (e.dataTransfer && e.dataTransfer.files) openLocalFile(e.dataTransfer.files[0]);
 });
 
 /* ------------------------------------------------------------------ *
@@ -395,10 +540,11 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
-resize();
+
+let frameId = 0;               // 0 = render detenido (pantalla de inicio)
 
 function animate() {
-  requestAnimationFrame(animate);
+  frameId = requestAnimationFrame(animate);
 
   if (pointers.size === 0) {
     if (Math.abs(state.velLon) > 0.01 || Math.abs(state.velLat) > 0.01) {
@@ -431,12 +577,5 @@ function animate() {
 /* ------------------------------------------------------------------ *
  * Arranque
  * ------------------------------------------------------------------ */
-buildSceneList();
-animate();
-
-if (panoramas.length) {
-  showScene(0);
-} else {
-  showError('No hay panorámicas configuradas en js/panoramas.js. ' +
-            'Puedes abrir una imagen local con el botón de carpeta.');
-}
+buildHome();
+route();
