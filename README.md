@@ -6,9 +6,10 @@ Pensado para publicarse tal cual en **GitHub Pages**.
 
 ## Uso
 
-Al entrar aparecen los proyectos disponibles y al elegir uno se abre el visor, que no
-tiene botón para volver a la lista. Cada
-proyecto tiene enlace propio, p. ej. `https://USUARIO.github.io/REPO/#/sauna`.
+Cada proyecto se abre solo con su enlace directo, p. ej.
+`https://USUARIO.github.io/REPO/#/sauna`. La dirección general no muestra la lista de
+proyectos. Esto no es un control de acceso: quien conozca o adivine un enlace, o
+revise el código del sitio, puede ver los proyectos.
 
 En el inicio está también **Abrir imagen local** (o arrastra la imagen sobre la ventana).
 Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
@@ -23,8 +24,7 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
 
 ## Añadir proyectos y panorámicas
 
-1. Crea una carpeta `images/<proyecto>/` con las imágenes equirectangulares (2:1) y,
-   opcionalmente, una portada pequeña `portada.jpg` (p. ej. 960×600).
+1. Crea una carpeta `images/<proyecto>/` con las imágenes equirectangulares (2:1).
 2. Regístralo en [`js/projects.js`](js/projects.js). Un sitio estático no puede listar
    carpetas, así que este paso es obligatorio:
 
@@ -32,7 +32,6 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
 {
   id: 'sauna',
   name: 'Sauna',
-  cover: 'images/sauna/portada.jpg',
   scenes: [
     { title: 'Sauna 01', url: 'images/sauna/sauna-01.jpg', lon: 232 }
   ]
@@ -73,5 +72,5 @@ index.html          inicio, visor e import map de three.js
 css/style.css       estilos
 js/projects.js      lista de proyectos (edita esto)
 js/viewer.js        lógica del visor y navegación
-images/<proyecto>/  panorámicas y portada de cada proyecto
+images/<proyecto>/  panorámicas de cada proyecto
 ```

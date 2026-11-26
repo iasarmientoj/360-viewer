@@ -232,7 +232,7 @@ function showScene(i) {
 }
 
 /* ------------------------------------------------------------------ *
- * Navegación: #/ (proyectos), #/<id> (proyecto) y #/local
+ * Navegación: #/ (inicio), #/<id> (proyecto) y #/local
  * ------------------------------------------------------------------ */
 const LOCAL_ROUTE = '#/local';
 let currentProject = null;
@@ -333,25 +333,10 @@ function addCard(node, cover, name, meta) {
   node.append(cover, body);
   const item = document.createElement('li');
   item.appendChild(node);
-  $('projects').appendChild(item);
+  $('options').appendChild(item);
 }
 
 function buildHome() {
-  projects.forEach((p) => {
-    const link = el('a', 'card');
-    link.href = '#/' + encodeURIComponent(p.id);
-    let cover;
-    if (p.cover) {
-      cover = el('img', 'card-cover');
-      cover.src = p.cover;
-      cover.alt = '';
-    } else {
-      cover = el('span', 'card-cover', '🌐');
-    }
-    const n = (p.scenes || []).length;
-    addCard(link, cover, p.name, n + (n === 1 ? ' panorámica' : ' panorámicas'));
-  });
-
   const open = el('button', 'card local');
   open.type = 'button';
   open.addEventListener('click', () => fileEl.click());
