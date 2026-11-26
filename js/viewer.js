@@ -237,7 +237,6 @@ function showScene(i) {
 const LOCAL_ROUTE = '#/local';
 let currentProject = null;
 let localFile = null;
-let cameFromHome = false;      // hay una entrada de inicio a la que retroceder
 
 function releaseObjectURL() {
   if (!currentObjectURL) return;
@@ -306,15 +305,6 @@ function route() {
   showScene(0);
 }
 
-function goHome() {
-  if (cameFromHome) {
-    history.back();                         // no acumula entradas en el historial
-  } else {
-    history.replaceState(null, '', location.pathname + location.search);
-    route();
-  }
-}
-
 function openLocalFile(file) {
   if (!file || !file.type.startsWith('image/')) return;
   localFile = file;
@@ -322,7 +312,6 @@ function openLocalFile(file) {
     showLocalImage();
     return;
   }
-  if (document.body.classList.contains('at-home')) cameFromHome = true;
   location.hash = LOCAL_ROUTE;
 }
 
@@ -351,7 +340,6 @@ function buildHome() {
   projects.forEach((p) => {
     const link = el('a', 'card');
     link.href = '#/' + encodeURIComponent(p.id);
-    link.addEventListener('click', () => { cameFromHome = true; });
     let cover;
     if (p.cover) {
       cover = el('img', 'card-cover');
@@ -469,7 +457,6 @@ window.addEventListener('keydown', (e) => {
     case '0': resetView(); break;
     case 'r': case 'R': toggleAutorotate(); break;
     case 'f': case 'F': toggleFullscreen(); break;
-    case 'Escape': goHome(); break;
     default: return;
   }
   e.preventDefault();
@@ -499,7 +486,6 @@ $('btn-out').addEventListener('click', () => zoom(8));
 $('btn-reset').addEventListener('click', resetView);
 $('btn-auto').addEventListener('click', toggleAutorotate);
 $('btn-full').addEventListener('click', toggleFullscreen);
-$('btn-home').addEventListener('click', goHome);
 
 fileEl.addEventListener('change', () => {
   openLocalFile(fileEl.files[0]);

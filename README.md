@@ -6,8 +6,8 @@ Pensado para publicarse tal cual en **GitHub Pages**.
 
 ## Uso
 
-Al entrar aparecen los proyectos disponibles. Al elegir uno se abre el visor, y con
-**‹ Proyectos** (o `Esc`, o el botón atrás del navegador) se vuelve al inicio. Cada
+Al entrar aparecen los proyectos disponibles y al elegir uno se abre el visor, que no
+tiene botón para volver a la lista. Cada
 proyecto tiene enlace propio, p. ej. `https://USUARIO.github.io/REPO/#/sauna`.
 
 En el inicio está también **Abrir imagen local** (o arrastra la imagen sobre la ventana).
@@ -20,7 +20,6 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
 | Restablecer vista | botón ⟲ | `0` |
 | Rotación automática | botón ↻ | `R` |
 | Pantalla completa | botón ⛶ | `F` |
-| Volver a los proyectos | ‹ Proyectos | `Esc` |
 
 ## Añadir proyectos y panorámicas
 
