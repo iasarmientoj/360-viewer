@@ -157,6 +157,7 @@ async function loadPanorama(url, opts = {}) {
   const signal = currentFetch.signal;
   const onProgress = (p) => { if (token === loadToken) setProgress(p); };
   clearTexture();              // no mostrar la escena anterior durante la carga
+  clearHotspots();
   errorEl.classList.add('hidden');
   showLoader(true);
 
@@ -201,6 +202,7 @@ async function loadPanorama(url, opts = {}) {
     fov: Number(opts.fov) || FOV_DEF
   };
   resetView();
+  buildHotspots(opts.hotspots);
   showLoader(false);
 }
 
@@ -255,6 +257,7 @@ function showHome() {
   loadToken++;                              // descarta cargas pendientes
   if (currentFetch) currentFetch.abort();
   clearTexture();
+  clearHotspots();
   releaseObjectURL();
   cancelAnimationFrame(frameId);
   frameId = 0;
@@ -380,6 +383,7 @@ canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.classList.add('grabbing');
+  closeHotspots();
   state.velLon = 0;
   state.velLat = 0;
   if (pointers.size === 2) {
@@ -442,6 +446,8 @@ window.addEventListener('keydown', (e) => {
     case '0': resetView(); break;
     case 'r': case 'R': toggleAutorotate(); break;
     case 'f': case 'F': toggleFullscreen(); break;
+    case 'i': case 'I': toggleHotspots(); break;
+    case 'Escape': closeHotspots(); break;
     default: return;
   }
   e.preventDefault();
@@ -471,6 +477,7 @@ $('btn-out').addEventListener('click', () => zoom(8));
 $('btn-reset').addEventListener('click', resetView);
 $('btn-auto').addEventListener('click', toggleAutorotate);
 $('btn-full').addEventListener('click', toggleFullscreen);
+$('btn-info').addEventListener('click', toggleHotspots);
 
 fileEl.addEventListener('change', () => {
   openLocalFile(fileEl.files[0]);
@@ -501,6 +508,133 @@ window.addEventListener('drop', (e) => {
 });
 
 /* ------------------------------------------------------------------ *
+ * Puntos de información
+ * ------------------------------------------------------------------ */
+const hotspotsEl = $('hotspots');
+const infoBtn = $('btn-info');
+const hsPos = new THREE.Vector3();
+const HS_HALF_WIDTH = 110;     // mitad del ancho máximo del cuadro (ver CSS)
+let hotspots = [];
+let hotspotsOn = true;
+
+/** Vector unitario hacia (lon, lat) en grados. Es el mismo que usa la cámara. */
+function setDirection(vec, lon, lat) {
+  const phi   = THREE.MathUtils.degToRad(90 - lat);
+  const theta = THREE.MathUtils.degToRad(lon);
+  return vec.set(
+    Math.sin(phi) * Math.cos(theta),
+    Math.cos(phi),
+    Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function clearHotspots() {
+  hotspotsEl.textContent = '';
+  hotspots = [];
+  infoBtn.classList.add('hidden');
+}
+
+function closeHotspots() {
+  hotspotsEl.querySelectorAll('.open').forEach((node) => {
+    node.classList.remove('open');
+    node.firstChild.setAttribute('aria-expanded', 'false');
+  });
+}
+
+function toggleHotspot(wrap) {
+  const wasOpen = wrap.classList.contains('open');
+  closeHotspots();
+  if (!wasOpen) {
+    wrap.classList.add('open');
+    wrap.firstChild.setAttribute('aria-expanded', 'true');
+  }
+  markInteraction();
+}
+
+function toggleHotspots() {
+  if (!hotspots.length) return;
+  hotspotsOn = !hotspotsOn;
+  closeHotspots();
+  hotspotsEl.classList.toggle('off', !hotspotsOn);
+  infoBtn.classList.toggle('active', hotspotsOn);
+}
+
+function buildHotspots(list) {
+  clearHotspots();
+  (Array.isArray(list) ? list : []).forEach((h) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'hs';
+
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'hs-dot';
+    dot.setAttribute('aria-label', h.title || 'Información');
+    dot.setAttribute('aria-expanded', 'false');
+    dot.addEventListener('click', () => toggleHotspot(wrap));
+
+    const tip = document.createElement('div');
+    tip.className = 'hs-tip';
+    if (h.title) {
+      const strong = document.createElement('strong');
+      strong.textContent = h.title;
+      tip.appendChild(strong);
+    }
+    tip.appendChild(document.createTextNode(h.text || ''));
+
+    wrap.append(dot, tip);
+    hotspotsEl.appendChild(wrap);
+    hotspots.push({ el: wrap, dir: setDirection(new THREE.Vector3(), Number(h.lon) || 0, Number(h.lat) || 0) });
+  });
+
+  infoBtn.classList.toggle('hidden', !hotspots.length);
+  infoBtn.classList.toggle('active', hotspotsOn);
+  hotspotsEl.classList.toggle('off', !hotspotsOn);
+}
+
+/** Coloca cada punto sobre la pantalla; se oculta si queda detrás o fuera de la vista. */
+function updateHotspots() {
+  if (!hotspots.length || !hotspotsOn) return;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+
+  for (const hs of hotspots) {
+    hsPos.copy(hs.dir).multiplyScalar(100).project(camera);   // la cámara está en el origen
+    const visible = hsPos.z < 1 && Math.abs(hsPos.x) < 1.05 && Math.abs(hsPos.y) < 1.05;
+    hs.el.style.visibility = visible ? 'visible' : 'hidden';
+    if (!visible) continue;
+
+    const x = (hsPos.x * 0.5 + 0.5) * w;
+    const y = (-hsPos.y * 0.5 + 0.5) * h;
+    hs.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+
+    // El cuadro no se sale de la pantalla: se desplaza o pasa debajo del punto.
+    const lo = HS_HALF_WIDTH + 8 - x;
+    const hi = w - HS_HALF_WIDTH - 8 - x;
+    hs.el.style.setProperty('--sx', (lo > 0 ? lo : hi < 0 ? hi : 0).toFixed(1) + 'px');
+    hs.el.classList.toggle('below', y < 130);
+  }
+}
+
+/** Mayús + clic sobre la imagen copia las coordenadas para añadir un punto nuevo. */
+canvas.addEventListener('click', (e) => {
+  if (!e.shiftKey) return;
+  const rect = canvas.getBoundingClientRect();
+  const ndc = new THREE.Vector3(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    0.5
+  );
+  const d = ndc.unproject(camera).normalize();
+  const lat = Math.round(THREE.MathUtils.radToDeg(Math.asin(d.y)));
+  const lon = Math.round((THREE.MathUtils.radToDeg(Math.atan2(d.z, d.x)) + 360) % 360);
+  const snippet = '{ lon: ' + lon + ', lat: ' + lat + ", title: '', text: '' }";
+  console.log(snippet);
+  if (navigator.clipboard) navigator.clipboard.writeText(snippet).catch(() => {});
+  hintEl.textContent = 'lon ' + lon + ' · lat ' + lat + ' (copiado)';
+  hintEl.classList.remove('hidden');
+});
+
+/* ------------------------------------------------------------------ *
  * Bucle de render
  * ------------------------------------------------------------------ */
 function resize() {
@@ -528,14 +662,7 @@ function animate() {
     }
   }
 
-  const phi   = THREE.MathUtils.degToRad(90 - state.lat);
-  const theta = THREE.MathUtils.degToRad(state.lon);
-  target.set(
-    Math.sin(phi) * Math.cos(theta),
-    Math.cos(phi),
-    Math.sin(phi) * Math.sin(theta)
-  );
-  camera.lookAt(target);
+  camera.lookAt(setDirection(target, state.lon, state.lat));
 
   if (Math.abs(camera.fov - state.fov) > 0.01) {
     camera.fov += (state.fov - camera.fov) * 0.2;   // zoom suavizado
@@ -543,6 +670,7 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+  updateHotspots();
 }
 
 /* ------------------------------------------------------------------ *

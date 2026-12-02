@@ -168,6 +168,58 @@ body:not(.at-home) .home{display:none}
 }
 .hint.hidden{opacity:0}
 
+/* ---------- Puntos de información ---------- */
+.hotspots{
+  position:fixed; inset:0;
+  overflow:hidden;
+  pointer-events:none;     /* solo los puntos reciben clics: el arrastre sigue funcionando */
+  z-index:2;
+}
+.hotspots.off{display:none}
+.hs{position:absolute; left:0; top:0; visibility:hidden; will-change:transform}
+.hs-dot{
+  position:absolute; left:-14px; top:-14px;
+  width:28px; height:28px; padding:0;
+  border:2px solid #fff; border-radius:50%;
+  background:rgba(0,0,0,.35);
+  box-shadow:0 2px 8px rgba(0,0,0,.4);
+  pointer-events:auto;
+  cursor:pointer;
+  animation:pulse 2.6s infinite;
+  transition:background .15s;
+}
+.hs-dot::after{content:""; position:absolute; inset:7px; border-radius:50%; background:#fff}
+.hs-dot:hover,.hs.open .hs-dot{background:var(--accent)}
+.hs-dot:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+@keyframes pulse{
+  0%  {box-shadow:0 0 0 0 rgba(255,255,255,.55),0 2px 8px rgba(0,0,0,.4)}
+  70% {box-shadow:0 0 0 12px rgba(255,255,255,0),0 2px 8px rgba(0,0,0,.4)}
+  100%{box-shadow:0 0 0 0 rgba(255,255,255,0),0 2px 8px rgba(0,0,0,.4)}
+}
+.hs-tip{
+  position:absolute; left:0; bottom:24px;
+  width:max-content; max-width:220px;
+  padding:8px 11px;
+  border:1px solid var(--border); border-radius:10px;
+  background:rgba(14,17,22,.88);
+  backdrop-filter:blur(8px);
+  color:var(--text);
+  font-size:13px; line-height:1.35; text-align:left;
+  transform:translateX(calc(-50% + var(--sx,0px)));
+  opacity:0;
+  transition:opacity .15s;
+  pointer-events:none;
+}
+.hs-tip strong{display:block; margin-bottom:2px}
+.hs.below .hs-tip{bottom:auto; top:24px}
+.hs.open{z-index:2}
+.hs.open .hs-tip{opacity:1}
+@media (hover:hover){
+  .hs:hover{z-index:2}
+  .hs:hover .hs-tip{opacity:1}
+}
+@media (prefers-reduced-motion:reduce){.hs-dot{animation:none}}
+
 /* Resaltado al arrastrar un archivo sobre la ventana */
 body.dropping::after{
   content:"Suelta la imagen para verla";

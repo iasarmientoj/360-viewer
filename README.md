@@ -21,6 +21,7 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
 | Restablecer vista | botón ⟲ | `0` |
 | Rotación automática | botón ↻ | `R` |
 | Pantalla completa | botón ⛶ | `F` |
+| Mostrar/ocultar puntos | botón ⓘ | `I` |
 
 ## Añadir proyectos y panorámicas
 
@@ -37,6 +38,22 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
   ]
 }
 ```
+
+### Puntos de información
+
+Cada escena puede llevar puntos que se tocan para ver un texto corto (conviene una
+frase, pocos puntos por escena):
+
+```js
+{ title: 'Sauna 01', url: 'images/sauna/sauna-01.jpg',
+  hotspots: [
+    { lon: 273, lat: 0, title: 'Ventanal con vista', text: 'El paisaje hace parte del sauna.' }
+  ] }
+```
+
+Para saber `lon` y `lat` de un lugar: **Mayús + clic** sobre la imagen en el visor.
+Copia `{ lon: …, lat: …, title: '', text: '' }` listo para pegar. El botón ⓘ (o la
+tecla `I`) muestra u oculta todos los puntos.
 
 Con dos o más escenas en un proyecto aparecen el selector y los botones ‹ ›.
 `lon`, `lat` y `fov` (opcionales) definen la vista inicial en grados.
