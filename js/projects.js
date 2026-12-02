@@ -24,5 +24,12 @@ window.PROJECTS = [
     scenes: [
       { title: 'Sauna 01', url: 'images/sauna/sauna-01.jpg', lon: 232 }
     ]
+  },
+  {
+    id: 'apartamento-esteban',
+    name: 'Apartamento Esteban',
+    scenes: [
+      { title: 'Cocina y sala', url: 'images/apartamento-esteban/apartamento-01.jpg', lon: 180 }
+    ]
   }
 ];
