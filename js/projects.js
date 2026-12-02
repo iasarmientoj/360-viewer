@@ -42,13 +42,7 @@ window.PROJECTS = [
       {
         title: 'Cocina y sala',
         url: 'images/apartamento-esteban/apartamento-01.jpg',
-        lon: 180,
-        hotspots: [
-          { lon: 177, lat: 8, title: 'Madera y negro', text: 'Calidez de la madera sobre un fondo oscuro que no recarga.' },
-          { lon: 249, lat: -26, title: 'Barra', text: 'Para desayunar o trabajar sin ocupar un comedor.' },
-          { lon: 264, lat: -9, title: 'Sala abierta', text: 'Se comunica con la cocina: todo se siente más amplio.' },
-          { lon: 40, lat: -14, title: 'Zona de lavado', text: 'Resuelta en un rincón, sin invadir la cocina.' }
-        ]
+        lon: 180
       }
     ]
   }
