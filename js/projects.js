@@ -59,8 +59,8 @@ window.PROJECTS = [
         lon: 180,
         links: [
           { lon: 93, lat: -8, go: 'cocina', label: 'Cocina' },
-          { lon: 4, lat: 6, go: 'principal', label: 'Habitación principal', toLon: 270 },
-          { lon: 344, lat: -5, go: 'auxiliar', label: 'Habitación auxiliar', toLon: 180 }
+          { lon: 2, lat: -10, go: 'principal', label: 'Habitación principal', toLon: 270 },
+          { lon: 336, lat: -14, go: 'auxiliar', label: 'Habitación auxiliar', toLon: 180 }
         ]
       },
       {
