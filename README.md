@@ -39,6 +39,20 @@ Esas imágenes se procesan solo en el navegador: no se suben a ningún sitio.
 }
 ```
 
+### Botones para pasar a otra escena
+
+Dale un `id` a cada escena y añade `links` donde esté la puerta o el paso:
+
+```js
+{ id: 'sala', title: 'Sala', url: 'images/proyecto/sala.jpg',
+  links: [
+    { lon: 93, lat: -8, go: 'cocina', label: 'Cocina', toLon: 180 }
+  ] }
+```
+
+`go` es el `id` de la escena de destino; `toLon` (opcional) es hacia dónde mira al llegar.
+Las coordenadas se obtienen con **Mayús + clic** sobre la imagen.
+
 ### Puntos de información
 
 Cada escena puede llevar puntos que se tocan para ver un texto corto (conviene una

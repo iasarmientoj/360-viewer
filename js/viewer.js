@@ -203,6 +203,7 @@ async function loadPanorama(url, opts = {}) {
   };
   resetView();
   buildHotspots(opts.hotspots);
+  buildLinks(opts.links);
   showLoader(false);
 }
 
@@ -224,13 +225,13 @@ function buildSceneList() {
   $('sep1').classList.toggle('hidden', !multiple);
 }
 
-function showScene(i) {
+function showScene(i, lookLon) {
   if (!panoramas.length) return;
   state.index = (i + panoramas.length) % panoramas.length;
   const p = panoramas[state.index];
   titleEl.textContent = [currentProject.name, p.title].filter(Boolean).join(' · ');
   scenesEl.value = String(state.index);
-  loadPanorama(p.url, p);
+  loadPanorama(p.url, lookLon == null ? p : Object.assign({}, p, { lon: lookLon }));
 }
 
 /* ------------------------------------------------------------------ *
@@ -515,6 +516,7 @@ const infoBtn = $('btn-info');
 const hsPos = new THREE.Vector3();
 const HS_HALF_WIDTH = 110;     // mitad del ancho máximo del cuadro (ver CSS)
 let hotspots = [];
+let links = [];            // botones que llevan a otra escena del proyecto
 let hotspotsOn = true;
 
 /** Vector unitario hacia (lon, lat) en grados. Es el mismo que usa la cámara. */
@@ -531,6 +533,7 @@ function setDirection(vec, lon, lat) {
 function clearHotspots() {
   hotspotsEl.textContent = '';
   hotspots = [];
+  links = [];
   infoBtn.classList.add('hidden');
 }
 
@@ -591,13 +594,44 @@ function buildHotspots(list) {
   hotspotsEl.classList.toggle('off', !hotspotsOn);
 }
 
+/** Botones de navegación: { lon, lat, go: 'id-de-escena', label, toLon (opcional) } */
+function buildLinks(list) {
+  (Array.isArray(list) ? list : []).forEach((l) => {
+    const target = panoramas.findIndex((p) => p.id === l.go);
+    if (target < 0) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'hs nav';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-btn';
+    const label = l.label || panoramas[target].title || '';
+    btn.setAttribute('aria-label', 'Ir a ' + label);
+    btn.innerHTML = '<span class="nav-arrow">➜</span>';
+    if (label) {
+      const span = document.createElement('span');
+      span.className = 'nav-label';
+      span.textContent = label;
+      btn.appendChild(span);
+    }
+    btn.addEventListener('click', () => showScene(target, l.toLon));
+    wrap.appendChild(btn);
+    hotspotsEl.appendChild(wrap);
+    links.push({ el: wrap, dir: setDirection(new THREE.Vector3(), Number(l.lon) || 0, Number(l.lat) || 0) });
+  });
+}
+
 /** Coloca cada punto sobre la pantalla; se oculta si queda detrás o fuera de la vista. */
 function updateHotspots() {
-  if (!hotspots.length || !hotspotsOn) return;
+  placeList(links, false);
+  if (hotspotsOn) placeList(hotspots, true);
+}
+
+function placeList(list, withTip) {
+  if (!list.length) return;
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
 
-  for (const hs of hotspots) {
+  for (const hs of list) {
     hsPos.copy(hs.dir).multiplyScalar(100).project(camera);   // la cámara está en el origen
     const visible = hsPos.z < 1 && Math.abs(hsPos.x) < 1.05 && Math.abs(hsPos.y) < 1.05;
     hs.el.style.visibility = visible ? 'visible' : 'hidden';
@@ -607,6 +641,7 @@ function updateHotspots() {
     const y = (-hsPos.y * 0.5 + 0.5) * h;
     hs.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
 
+    if (!withTip) continue;
     // El cuadro no se sale de la pantalla: se desplaza o pasa debajo del punto.
     const lo = HS_HALF_WIDTH + 8 - x;
     const hi = w - HS_HALF_WIDTH - 8 - x;
